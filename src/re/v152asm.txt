@@ -1,0 +1,125 @@
+
+; ======== v152: VGA = 240 rendered lines, doubled by the video chip
+LDW1:
+    mov.l l152_L1,r0
+    bra l152_go
+    nop
+LDW2:
+    mov.l l152_L2,r0
+l152_go:
+    sts.l pr,@-r15
+    mov.l r14,@-r15
+    mov.l r13,@-r15
+    mov r0,r14              ; library mode setter
+    mov #0,r13
+    mov.l l152_VF,r1
+    mov.b @r1,r0
+    tst r0,r0
+    bt l152_novga           ; not a VGA cable
+    mov #0x3F,r1
+    not r1,r1
+    mov r4,r0
+    tst #0x20,r0
+    and r1,r4
+    mov r4,r0
+    bt/s l152_240
+    or #0x10,r0
+    bra l152_call
+    or #0x21,r0             ; 480 lines: the native VGA mode 0x31
+l152_240:
+    mov #1,r13              ; 240 lines, doubled
+l152_call:
+    mov r0,r4
+l152_novga:
+    mov.l l152_LD,r1
+    mov.b r13,@r1
+    jsr @r14
+    nop
+    tst r13,r13
+    bt l152_ret
+    mov.l r0,@-r15
+    mov.l l152_SH,r1
+    mov.l @r1,r2
+    mov.l l152_BITS,r3
+    or r3,r2
+    mov.l r2,@r1
+    mov.l l152_DAC,r1
+    jsr @r1                 ; video DAC = VGA
+    mov #0,r4
+    mov.l @r15+,r0
+l152_ret:
+    mov.l @r15+,r13
+    mov.l @r15+,r14
+    lds.l @r15+,pr
+    rts
+    nop
+    .align 4
+l152_L1:   .long 0x%(LIB1)08X
+l152_L2:   .long 0x%(LIB2)08X
+l152_VF:   .long 0x%(VGAF)08X
+l152_LD:   .long 0x%(LD)08X
+l152_SH:   .long 0x8CF289E8
+l152_BITS: .long 0x00800002
+l152_DAC:  .long 0x8CD597AC
+
+CBLW:
+    sts.l pr,@-r15
+    mov.l c152_F,r0
+    jsr @r0                 ; cable check
+    nop
+    cmp/eq #1,r0
+    bf c152_r
+    mov.l c152_VF,r1
+    mov.b r0,@r1            ; VGA: remembered here
+    mov #0,r0               ; the game sees a TV cable
+c152_r:
+    lds.l @r15+,pr
+    rts
+    nop
+    .align 4
+c152_F:  .long 0x%(CBL)08X
+c152_VF: .long 0x%(VGAF)08X
+
+FILT:
+    mov.l r1,@-r15
+    mov.l r2,@-r15
+    mov.l f152_LD,r1
+    mov.b @r1,r0
+    tst r0,r0
+    bt f152_w
+    mov.l f152_SH,r1
+    mov.l @r1,r0
+    mov.l f152_BITS,r2
+    or r2,r0
+    mov.l r0,@r1            ; shadow keeps VGA clock + line double
+    mov r4,r0
+    cmp/eq #0x44,r0
+    bf f152_t
+    bra f152_w
+    or r2,r5                ; FB_R_CTRL
+f152_t:
+    mova f152_TAB,r0
+    mov r0,r1
+f152_l:
+    mov.l @r1+,r2
+    tst r2,r2
+    bt f152_w
+    cmp/eq r4,r2
+    bf/s f152_l
+    mov.l @r1+,r3
+    mov r3,r5               ; VGA sync value
+f152_w:
+    mov.l f152_HW,r3
+    add r3,r4
+    mov.l r5,@r4
+    mov.l @r15+,r2
+    mov.l @r15+,r1
+    rts
+    mov #1,r0
+    .align 4
+f152_LD:   .long 0x%(LD)08X
+f152_SH:   .long 0x8CF289E8
+f152_BITS: .long 0x00800002
+f152_HW:   .long 0xA05F8000
+f152_TAB:
+%(TAB)s    .long 0
